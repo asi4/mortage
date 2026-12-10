@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מחשבון משכנתא והשוואת הצעות</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+:root{
+  --bg:#eef0ec;--surface:#fbfcfa;--sunk:#e4e8e2;--ink:#18201d;--muted:#59645e;--line:#cdd4cb;
+  --accent:#1f5a4c;--accent-ink:#fff;--accent-soft:#d9e9e1;--warn:#97470f;--warn-soft:#f6e5d4;
+  --s1:#1f5a4c;--s2:#9b3d63;--s3:#a86c17;--s4:#365b94;--s5:#5d6b22;--s6:#6a4a95;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#111513;--surface:#191e1b;--sunk:#222824;--ink:#e5eae5;--muted:#9aa59e;--line:#323a35;
+  --accent:#7cc4ab;--accent-ink:#0f1a16;--accent-soft:#1e3229;--warn:#efa56b;--warn-soft:#3a2818;
+  --s1:#7cc4ab;--s2:#e08bb0;--s3:#e3b061;--s4:#8fb2ea;--s5:#b9c96a;--s6:#b79ce3;
+  color-scheme:dark;
+}}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Assistant",system-ui,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2{font-family:"Frank Ruhl Libre","David Libre",Georgia,"Times New Roman",serif;font-weight:700;line-height:1.2;margin:0}
+h1{font-size:clamp(1.7rem,4vw,2.3rem)}
+h2{font-size:1.35rem}
+.wrap{max-width:1120px;margin:0 auto;padding:0 18px}
+header{background:var(--surface);border-bottom:1px solid var(--line);padding:26px 0 20px}
+.top{display:flex;flex-wrap:wrap;gap:14px;align-items:end;justify-content:space-between}
+.sub{color:var(--muted);margin:6px 0 0;max-width:60ch}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+.verdict{margin-top:18px;padding:14px 16px;border-inline-start:4px solid var(--accent);background:var(--accent-soft);border-radius:0 4px 4px 0;font-size:1.08rem}
+.verdict:empty{display:none}
+section{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:20px;margin:18px 0}
+.head-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+section>h2{margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 18px}
+.field label,.field .lbl{display:block;font-weight:600;font-size:.93rem;margin-bottom:4px}
+.hint{color:var(--muted);font-size:.9rem;margin:10px 0 0;max-width:75ch}
+input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px;width:100%;min-width:0}
+input[dir=ltr]{text-align:right}
+fieldset{border:0;padding:0;margin:0}
+legend{font-weight:600;font-size:.93rem;margin-bottom:4px;padding:0}
+.radios{display:flex;flex-wrap:wrap;gap:6px 16px}
+.radios label{display:flex;gap:6px;align-items:center;font-weight:400}
+.radios input{width:auto;accent-color:var(--accent)}
+button,.btn{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:4px;padding:7px 14px;display:inline-block}
+button:hover,.btn:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.danger{color:var(--warn)}
+button.icon{padding:4px 10px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:16px}
+.stat{background:var(--sunk);border-radius:4px;padding:10px 12px}
+.stat span{display:block;color:var(--muted);font-size:.88rem}
+.stat b{display:block;font-size:1.35rem;line-height:1.3}
+.stat small{display:block;font-size:.85rem;color:var(--muted)}
+.msg{margin:10px 0 0;padding:8px 12px;border-radius:4px;font-size:.95rem}
+.msg.warn{background:var(--warn-soft);color:var(--warn)}
+.msg.ok{background:var(--accent-soft)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tab{display:flex;align-items:center;gap:8px}
+.tab[aria-pressed=true]{border-color:var(--ink);font-weight:700;background:var(--sunk)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.offer-head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:12px}
+.offer-head .field{flex:1 1 240px;max-width:360px}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;vertical-align:middle;white-space:nowrap}
+thead th{font-weight:600;color:var(--muted);font-size:.86rem;border-bottom-width:2px}
+.tracks td{padding:6px}
+.tracks select{min-width:170px}
+.tracks input{min-width:90px}
+.tracks td:nth-child(2) input{min-width:120px}
+.rate-cell{display:flex;align-items:center;gap:4px}
+.pfx{font-weight:700;color:var(--muted)}
+.editor-foot{display:flex;flex-wrap:wrap;gap:12px;align-items:start;justify-content:space-between;margin-top:12px}
+.checks{flex:1 1 300px}
+.checks .msg{margin:0 0 6px}
+.compare td.best{background:var(--accent-soft);font-weight:700}
+.compare td.bad{color:var(--warn);font-weight:600}
+.compare th[scope=row]{color:var(--ink);font-weight:600}
+.chart-ctrl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:20px 0 6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.92rem}
+.legend span{display:flex;align-items:center;gap:6px}
+svg.chart{width:100%;height:auto;display:block;direction:ltr}
+svg.chart text{fill:var(--muted);font:12px "Assistant",system-ui,sans-serif}
+svg.chart .grid-line{stroke:var(--line);stroke-width:1}
+.term-ctrl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.term-ctrl input[type=range]{flex:1 1 260px;accent-color:var(--accent);padding:0}
+.term-ctrl output{font-weight:700;font-size:1.15rem;min-width:9ch}
+.lead{font-size:1.05rem;margin:14px 0 0}
+tr.current td{background:var(--accent-soft);font-weight:700}
+.empty{color:var(--muted)}
+footer{color:var(--muted);font-size:.88rem;padding:10px 0 40px}
+footer p{max-width:80ch}
+@media (max-width:600px){section{padding:14px}.wrap{padding:0 12px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>מחשבון משכנתא והשוואת הצעות</h1>
+        <p class="sub">כל החישובים רצים בדפדפן. שום נתון לא נשלח לשום מקום. כדי לשמור, הורידו קובץ נתונים ושמרו אותו בתיקייה המשותפת.</p>
+      </div>
+      <div class="toolbar">
+        <button type="button" id="btnExport">שמירת קובץ נתונים</button>
+        <label class="btn">טעינת קובץ נתונים<input type="file" id="fileImport" accept=".json,application/json" hidden></label>
+      </div>
+    </div>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-labelledby="h-prop">
+    <h2 id="h-prop">הדירה</h2>
+    <div class="grid">
+      <div class="field"><label for="g-price">מחיר הדירה (₪)</label><input id="g-price" data-g="price" class="money" inputmode="numeric" dir="ltr"></div>
+      <div class="field"><label for="g-equity">הון עצמי (₪)</label><input id="g-equity" data-g="equity" class="money" inputmode="numeric" dir="ltr"></div>
+      <div class="field"><label for="g-income">הכנסה נטו משותפת לחודש (₪, לא חובה)</label><input id="g-income" data-g="income" class="money" inputmode="numeric" dir="ltr"></div>
+      <fieldset class="field">
+        <legend>סוג הרכישה</legend>
+        <div class="radios">
+          <label><input type="radio" name="propType" value="single"> דירה יחידה</label>
+          <label><input type="radio" name="propType" value="upgrade"> משפרי דיור</label>
+          <label><input type="radio" name="propType" value="invest"> להשקעה</label>
+        </div>
+      </fieldset>
+    </div>
+    <div class="stats" id="propStats"></div>
+    <div id="propMsg"></div>
+  </section>
+
+  <section aria-labelledby="h-assume">
+    <h2 id="h-assume">הנחות לתרחיש</h2>
+    <div class="grid">
+      <div class="field"><label for="g-prime">ריבית פריים היום (%)</label><input id="g-prime" data-g="prime" type="number" step="0.05" dir="ltr"></div>
+      <div class="field"><label for="g-infl">אינפלציה שנתית צפויה (%)</label><input id="g-infl" data-g="inflation" type="number" step="0.1" dir="ltr"></div>
+      <div class="field"><label for="g-pshift">שינוי בפריים החל מהשנה השנייה (%)</label><input id="g-pshift" data-g="primeShift" type="number" step="0.25" dir="ltr"></div>
+      <div class="field"><label for="g-vshift">שינוי בריבית המשתנה בכל נקודת יציאה (%)</label><input id="g-vshift" data-g="varShift" type="number" step="0.25" dir="ltr"></div>
+    </div>
+    <p class="hint">אינפלציה משפיעה רק על מסלולים צמודים. כדי לבדוק תרחיש רע, נסו למשל אינפלציה של 4% ועליית פריים של 1%, וראו איזו הצעה מחזיקה הכי טוב.</p>
+  </section>
+
+  <section aria-labelledby="h-offers">
+    <div class="head-row">
+      <h2 id="h-offers">ההצעות מהבנקים</h2>
+      <button type="button" class="primary" id="btnAddOffer">הוספת הצעה</button>
+    </div>
+    <div class="tabs" id="tabs" role="group" aria-label="בחירת הצעה"></div>
+    <div id="offerEditor"></div>
+    <p class="hint">במסלול פריים רושמים את המרווח שהבנק נתן, למשל ‎-0.6 עבור P-0.6. בשאר המסלולים רושמים את הריבית עצמה. במסלול צמוד זו הריבית מעל המדד.</p>
+  </section>
+
+  <section aria-labelledby="h-compare">
+    <h2 id="h-compare">השוואה בין ההצעות</h2>
+    <div class="table-wrap" id="compare"></div>
+    <div class="chart-ctrl">
+      <fieldset>
+        <legend class="sr-hide">מה להציג בגרף</legend>
+        <div class="radios">
+          <label><input type="radio" name="chartMode" value="pay" checked> החזר חודשי לאורך השנים</label>
+          <label><input type="radio" name="chartMode" value="bal"> יתרה לסילוק</label>
+        </div>
+      </fieldset>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div id="chart"></div>
+  </section>
+
+  <section aria-labelledby="h-term">
+    <h2 id="h-term">מה קורה אם משנים את התקופה</h2>
+    <div class="term-ctrl">
+      <label for="termRange">שינוי לכל המסלולים בהצעה <b id="termOfferName"></b></label>
+      <input type="range" id="termRange" min="-10" max="10" step="1" value="0">
+      <output id="termOut" for="termRange"></output>
+    </div>
+    <div class="stats" id="termStats"></div>
+    <p class="lead" id="termLead"></p>
+    <div class="table-wrap" id="termTable" style="margin-top:14px"></div>
+  </section>
+
+  <section aria-labelledby="h-amort">
+    <div class="head-row">
+      <h2 id="h-amort">לוח סילוקין שנתי</h2>
+      <button type="button" id="btnCsv">הורדה כקובץ CSV</button>
+    </div>
+    <p class="hint" id="amortNote" style="margin:0 0 10px"></p>
+    <div class="table-wrap" id="amort"></div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>זה כלי עזר להשוואה ולא הצעה מחייבת. הבנק מחשב לפי המדד והפריים בפועל, ולכן התוצאות בפועל יהיו שונות. מגבלות אחוז המימון והשליש הקבוע מבוססות על הוראות בנק ישראל כפי שהיו ידועות בזמן כתיבת הכלי, וכדאי לוודא אותן מול הבנק או יועץ משכנתאות.</p>
+</footer>
+
+<script>
+const TYPES={
+  prime:{label:'פריים',linked:false,kind:'prime'},
+  fixed:{label:'קבועה לא צמודה',linked:false,kind:'fixed'},
+  fixedL:{label:'קבועה צמודה',linked:true,kind:'fixed'},
+  var5:{label:'משתנה כל 5 לא צמודה',linked:false,kind:'var'},
+  var5L:{label:'משתנה כל 5 צמודה',linked:true,kind:'var'}
+};
+const LTV={single:75,upgrade:70,invest:50};
+const MONEY=new Set(['price','equity','income']);
+
+const defaults=()=>({
+  price:1800000,equity:600000,income:0,propType:'single',
+  prime:6,inflation:2.5,primeShift:0,varShift:0,
+  selected:0,termDelta:0,chartMode:'pay',
+  offers:[
+    {name:'בנק א׳ (דוגמה)',tracks:[
+      {type:'prime',amount:400000,years:25,rate:-0.6,method:'spitzer'},
+      {type:'fixed',amount:400000,years:20,rate:4.9,method:'spitzer'},
+      {type:'fixedL',amount:400000,years:25,rate:3.3,method:'spitzer'}]},
+    {name:'בנק ב׳ (דוגמה)',tracks:[
+      {type:'prime',amount:400000,years:30,rate:-0.5,method:'spitzer'},
+      {type:'fixed',amount:500000,years:25,rate:5.1,method:'spitzer'},
+      {type:'var5L',amount:300000,years:25,rate:3.0,method:'spitzer'}]}
+  ]
+});
+let state=defaults();
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const parseNum=s=>{const n=parseFloat(String(s).replace(/[^\d.\-]/g,''));return isFinite(n)?n:0};
+const fmt=n=>Math.round(n).toLocaleString('he-IL');
+const ils=n=>fmt(n)+' ₪';
+const pct=(n,d=1)=>(isFinite(n)?n:0).toFixed(d)+'%';
+const signed=n=>`<bdi dir="ltr">${n>0.5?'+':n<-0.5?'−':''}${fmt(Math.abs(n))} ₪</bdi>`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const compact=new Intl.NumberFormat('he-IL',{notation:'compact',maximumFractionDigits:1});
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const color=i=>`var(--s${i%6+1})`;
+const cur=()=>state.offers[state.selected];
+const loanNeeded=()=>Math.max(0,state.price-state.equity);
+
+/* ---------- the calculation ---------- */
+function rateAt(t,m){
+  const k=TYPES[t.type].kind;
+  if(k==='prime') return Math.max(0,state.prime+(+t.rate||0)+(m>=12?state.primeShift:0));
+  if(k==='var') return Math.max(0,(+t.rate||0)+Math.floor(m/60)*state.varShift);
+  return Math.max(0,+t.rate||0);
+}
+
+function simulate(offer,delta=0){
+  const mInf=Math.pow(1+state.inflation/100,1/12)-1;
+  const tr=offer.tracks.filter(t=>t.amount>0).map(t=>{
+    const years=clamp((+t.years||1)+delta,1,30);
+    return {...t,n:Math.round(years*12),years,bal:+t.amount};
+  });
+  const loan=tr.reduce((a,t)=>a+t.bal,0);
+  const N=tr.reduce((a,t)=>Math.max(a,t.n),0);
+  const monthly=new Array(N).fill(0),balances=new Array(N).fill(0),yearly=[];
+  let paid=0,interest=0,index=0;
+  for(let m=0;m<N;m++){
+    const y=Math.floor(m/12);
+    const Y=yearly[y]||(yearly[y]={paid:0,interest:0,principal:0,index:0,balance:0});
+    let bal=0;
+    for(const t of tr){
+      if(m>=t.n||t.bal<0.005){continue}
+      if(TYPES[t.type].linked){const ix=t.bal*mInf;t.bal+=ix;index+=ix;Y.index+=ix}
+      const r=rateAt(t,m)/100/12,left=t.n-m,int=t.bal*r;
+      let pay,prin;
+      if(t.method==='equal'){prin=t.bal/left;pay=prin+int}
+      else{pay=r===0?t.bal/left:t.bal*r/(1-Math.pow(1+r,-left));prin=pay-int}
+      t.bal-=prin;
+      monthly[m]+=pay;paid+=pay;interest+=int;
+      Y.paid+=pay;Y.interest+=int;Y.principal+=prin;
+      bal+=Math.max(0,t.bal);
+    }
+    balances[m]=bal;Y.balance=bal;
+  }
+  const years=tr.reduce((a,t)=>Math.max(a,t.years),0);
+  return {loan,monthly,balances,yearly,paid,interest,index,years,
+    first:monthly[0]||0,max:monthly.length?Math.max(...monthly):0,
+    perShekel:loan?paid/loan:0,homeCost:paid+state.equity};
+}
+
+/* ---------- rendering ---------- */
+function syncGlobals(){
+  document.querySelectorAll('[data-g]').forEach(el=>{
+    const k=el.dataset.g,v=state[k];
+    el.value=MONEY.has(k)?(v?fmt(v):''):v;
+  });
+  document.querySelectorAll('input[name=propType]').forEach(r=>r.checked=r.value===state.propType);
+  document.querySelectorAll('input[name=chartMode]').forEach(r=>r.checked=r.value===state.chartMode);
+  $('#termRange').value=state.termDelta;
+}
+
+function renderTabs(){
+  $('#tabs').innerHTML=state.offers.map((o,i)=>
+    `<button type="button" class="tab" data-i="${i}" aria-pressed="${i===state.selected}"><span class="dot" style="background:${color(i)}"></span>${esc(o.name||'ללא שם')}</button>`).join('');
+}
+
+function renderEditor(){
+  const ed=$('#offerEditor'),o=cur();
+  if(!o){ed.innerHTML='<p class="empty">אין עדיין הצעות. לחצו על ”הוספת הצעה“ והזינו את התמהיל שקיבלתם מהבנק.</p>';return}
+  ed.innerHTML=`
+  <div class="offer-head">
+    <div class="field"><label for="offerName">שם ההצעה</label><input id="offerName" value="${esc(o.name)}"></div>
+    <div class="toolbar">
+      <button type="button" data-act="dup">שכפול ההצעה</button>
+      <button type="button" data-act="del" class="danger">מחיקת ההצעה</button>
+    </div>
+  </div>
+  <div class="table-wrap"><table class="tracks">
+    <thead><tr><th>מסלול</th><th>סכום (₪)</th><th>שנים</th><th>ריבית או מרווח (%)</th><th>שיטת החזר</th><th><span hidden>הסרה</span></th></tr></thead>
+    <tbody>${o.tracks.map((t,i)=>`<tr>
+      <td><select data-i="${i}" data-f="type" aria-label="סוג המסלול">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${k===t.type?' selected':''}>${v.label}</option>`).join('')}</select></td>
+      <td><input class="money" data-i="${i}" data-f="amount" value="${t.amount?fmt(t.amount):''}" inputmode="numeric" dir="ltr" aria-label="סכום המסלול"></td>
+      <td><input type="number" data-i="${i}" data-f="years" value="${t.years}" min="1" max="30" step="1" dir="ltr" aria-label="שנים"></td>
+      <td><div class="rate-cell">${TYPES[t.type].kind==='prime'?'<span class="pfx">P</span>':''}<input type="number" data-i="${i}" data-f="rate" value="${t.rate}" step="0.01" dir="ltr" aria-label="${TYPES[t.type].kind==='prime'?'מרווח מהפריים':'ריבית'}"></div></td>
+      <td><select data-i="${i}" data-f="method" aria-label="שיטת החזר"><option value="spitzer"${t.method!=='equal'?' selected':''}>שפיצר</option><option value="equal"${t.method==='equal'?' selected':''}>קרן שווה</option></select></td>
+      <td><button type="button" class="icon" data-act="rm" data-i="${i}" aria-label="הסרת המסלול">✕</button></td>
+    </tr>`).join('')}</tbody>
+  </table></div>
+  <div class="editor-foot">
+    <button type="button" data-act="addTrack">הוספת מסלול</button>
+    <div class="checks" id="offerChecks" aria-live="polite"></div>
+  </div>`;
+}
+
+function offerChecks(o,sim){
+  const need=loanNeeded(),out=[],diff=sim.loan-need;
+  if(Math.abs(diff)<1) out.push(['ok',`✓ סכום המסלולים תואם להלוואה הנדרשת (${ils(need)})`]);
+  else out.push(['warn',`! סכום המסלולים ${ils(sim.loan)}, ${diff>0?'יותר':'פחות'} ב־${ils(Math.abs(diff))} מההלוואה הנדרשת`]);
+  if(sim.loan){
+    const fixed=o.tracks.filter(t=>TYPES[t.type].kind==='fixed').reduce((a,t)=>a+(+t.amount||0),0)/sim.loan;
+    out.push([fixed>=1/3-1e-6?'ok':'warn',`${fixed>=1/3-1e-6?'✓':'!'} חלק הריבית הקבועה: ${pct(fixed*100,0)} (נדרש לפחות שליש)`]);
+  }
+  if(o.tracks.some(t=>TYPES[t.type].kind!=='prime'&&!+t.rate&&t.amount>0)) out.push(['warn','! יש מסלול שעדיין לא הוזנה בו ריבית']);
+  if(o.tracks.some(t=>+t.years>30)) out.push(['warn','! תקופה מעל 30 שנה. החישוב מגביל ל־30']);
+  return out.map(([c,t])=>`<p class="msg ${c}">${t}</p>`).join('');
+}
+
+function renderProperty(){
+  const need=loanNeeded(),ltv=state.price?need/state.price*100:0,lim=LTV[state.propType];
+  $('#propStats').innerHTML=`
+    <div class="stat"><span>סכום ההלוואה הנדרש</span><b>${ils(need)}</b></div>
+    <div class="stat"><span>אחוז מימון</span><b>${pct(ltv)}</b><small>מקסימום לסוג רכישה זה: ${lim}%</small></div>`;
+  $('#propMsg').innerHTML=ltv>lim+1e-9
+    ?`<p class="msg warn">! אחוז המימון גבוה מהמותר לסוג רכישה זה. נדרש הון עצמי של לפחות ${ils(state.price*(1-lim/100))}.</p>`:'';
+}
+
+function renderCompare(sims){
+  if(!sims.length){$('#compare').innerHTML='<p class="empty">הוסיפו הצעה כדי לראות השוואה.</p>';$('#verdict').innerHTML='';return}
+  const inc=state.income;
+  const rows=[
+    ['סכום ההלוואה',s=>s.loan,ils,null],
+    ['החזר חודשי ראשון',s=>s.first,ils,'min'],
+    ['החזר חודשי מקסימלי (בתרחיש)',s=>s.max,ils,'min'],
+    ['התקופה הארוכה (שנים)',s=>s.years,v=>v,null],
+    ['סך הריבית',s=>s.interest,ils,'min'],
+    ['סך ההצמדה למדד',s=>s.index,ils,'min'],
+    ['סך כל התשלומים לבנק',s=>s.paid,ils,'min'],
+    ['עלות לכל ₪1 שלוקחים',s=>s.perShekel,v=>v.toFixed(2)+' ₪','min'],
+    ['עלות הדירה בפועל (הון עצמי + תשלומים)',s=>s.homeCost,ils,'min']
+  ];
+  if(inc>0) rows.push(['החזר ראשון מתוך ההכנסה',s=>s.first/inc*100,v=>pct(v),'min',40]);
+  const multi=sims.length>1;
+  $('#compare').innerHTML=`<table class="compare">
+    <thead><tr><th scope="col">מדד</th>${state.offers.map((o,i)=>`<th scope="col"><span class="tab" style="display:inline-flex;border:0;padding:0;background:none"><span class="dot" style="background:${color(i)}"></span>${esc(o.name||'ללא שם')}</span></th>`).join('')}</tr></thead>
+    <tbody>${rows.map(([label,get,f,best,limit])=>{
+      const vals=sims.map(get),b=best&&multi?Math.min(...vals):null;
+      return `<tr><th scope="row">${label}</th>${vals.map(v=>{
+        const isBest=b!==null&&Math.abs(v-b)<1e-6,bad=limit&&v>limit;
+        return `<td class="${isBest?'best':''}${bad?' bad':''}">${isBest?'✓ ':''}${f(v)}${bad?' (גבוה)':''}</td>`}).join('')}</tr>`}).join('')}
+    </tbody></table>`;
+
+  // verdict
+  if(!multi){$('#verdict').innerHTML='הוסיפו הצעה נוספת כדי לראות איזו משתלמת יותר.';return}
+  const order=sims.map((s,i)=>({s,i})).filter(x=>x.s.loan>0).sort((a,b)=>a.s.perShekel-b.s.perShekel);
+  if(order.length<2){$('#verdict').innerHTML='';return}
+  const best=order[0],worst=order[order.length-1],nm=i=>esc(state.offers[i].name||'ללא שם');
+  const sameLoan=Math.abs(best.s.loan-worst.s.loan)<1000;
+  const firstBest=sims.map((s,i)=>({s,i})).filter(x=>x.s.loan>0).sort((a,b)=>a.s.first-b.s.first)[0];
+  $('#verdict').innerHTML=`בתרחיש הנוכחי, ההצעה הזולה ביותר בסך הכול היא <b>${nm(best.i)}</b>`+
+    (sameLoan?`, שחוסכת <b>${ils(worst.s.paid-best.s.paid)}</b> לעומת ${nm(worst.i)}.`
+             :` (${best.s.perShekel.toFixed(2)} ₪ לכל שקל, לעומת ${worst.s.perShekel.toFixed(2)} ב־${nm(worst.i)}).`)+
+    (firstBest.i!==best.i?` ההחזר החודשי הראשון הנמוך ביותר הוא ב־${nm(firstBest.i)}.`:'');
+}
+
+function niceMax(v){if(v<=0)return 1;const p=10**Math.floor(Math.log10(v)),n=v/p;return(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p}
+
+function renderChart(sims){
+  const mode=state.chartMode,series=sims.map((s,i)=>({i,data:mode==='bal'?s.balances:s.monthly})).filter(s=>s.data.length);
+  $('#legend').innerHTML=series.map(s=>`<span><span class="dot" style="background:${color(s.i)}"></span>${esc(state.offers[s.i].name||'ללא שם')}</span>`).join('');
+  if(!series.length){$('#chart').innerHTML='';return}
+  const W=760,H=290,pl=58,pr=12,pt=12,pb=36;
+  const N=Math.max(...series.map(s=>s.data.length));
+  let mx=0;series.forEach(s=>s.data.forEach(v=>{if(v>mx)mx=v}));
+  const top=niceMax(mx*1.05);
+  const x=m=>pl+(N>1?m/(N-1):0)*(W-pl-pr),y=v=>pt+(1-v/top)*(H-pt-pb);
+  let g='';
+  for(let k=0;k<=4;k++){const v=top*k/4;g+=`<line class="grid-line" x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end">${compact.format(v)}</text>`}
+  const step=N>240?5:N>120?2:1;
+  for(let yr=0;yr*12<=N;yr+=step){g+=`<text x="${x(Math.min(yr*12,N-1))}" y="${H-pb+18}" text-anchor="middle">${yr}</text>`}
+  g+=`<text x="${(pl+W-pr)/2}" y="${H-2}" text-anchor="middle">שנים</text>`;
+  const lines=series.map(s=>`<path d="${s.data.map((v,m)=>(m?'L':'M')+x(m).toFixed(1)+','+y(v).toFixed(1)).join('')}" fill="none" style="stroke:${color(s.i)}" stroke-width="2.2" stroke-linejoin="round"/>`).join('');
+  $('#chart').innerHTML=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${mode==='bal'?'יתרה לסילוק':'החזר חודשי'} לאורך השנים לכל הצעה">${g}${lines}</svg>`;
+}
+
+function renderTerm(){
+  const o=cur(),d=state.termDelta;
+  $('#termOut').innerHTML=`<bdi dir="ltr">${d>0?'+':''}${d}</bdi> שנים`;
+  $('#termOfferName').textContent=o?(o.name||'ללא שם'):'';
+  if(!o||!o.tracks.length){$('#termStats').innerHTML='';$('#termLead').textContent='';$('#termTable').innerHTML='';return}
+  const base=simulate(o,0),now=simulate(o,d),next=simulate(o,d+1);
+  const diffNote=(a,b)=>d===0?'':`<small>${signed(a-b)} לעומת ההצעה המקורית</small>`;
+  $('#termStats').innerHTML=`
+    <div class="stat"><span>התקופה הארוכה</span><b>${now.years} שנים</b></div>
+    <div class="stat"><span>החזר חודשי ראשון</span><b>${ils(now.first)}</b>${diffNote(now.first,base.first)}</div>
+    <div class="stat"><span>ריבית והצמדה</span><b>${ils(now.interest+now.index)}</b>${diffNote(now.interest+now.index,base.interest+base.index)}</div>
+    <div class="stat"><span>עלות הדירה בפועל</span><b>${ils(now.homeCost)}</b>${diffNote(now.homeCost,base.homeCost)}</div>`;
+  $('#termLead').innerHTML=next.paid-now.paid<1&&next.years===now.years
+    ?'כל המסלולים כבר בתקופה המקסימלית של 30 שנה.'
+    :`כל שנה נוספת מהנקודה הזו: ההחזר החודשי הראשון ${next.first<now.first?'יורד':'עולה'} בכ־<b>${ils(Math.abs(now.first-next.first))}</b>, והסכום הכולל שתשלמו ${next.paid>now.paid?'עולה':'יורד'} בכ־<b>${ils(Math.abs(next.paid-now.paid))}</b>.`;
+  const ds=[...new Set([-10,-5,-3,-2,-1,0,1,2,3,5,10,d])].sort((a,b)=>a-b);
+  const seen=new Set();
+  const rows=ds.map(k=>({k,s:simulate(o,k)})).filter(r=>{const key=r.s.paid.toFixed(0);if(seen.has(key)&&r.k!==d)return false;seen.add(key);return true});
+  $('#termTable').innerHTML=`<table><thead><tr><th>שינוי בשנים</th><th>התקופה הארוכה</th><th>החזר ראשון</th><th>החזר מקסימלי</th><th>ריבית והצמדה</th><th>סך כל התשלומים</th></tr></thead><tbody>
+    ${rows.map(({k,s})=>`<tr class="${k===d?'current':''}"><td><bdi dir="ltr">${k>0?'+':''}${k}</bdi>${k===0?' (מקורי)':''}</td><td>${s.years}</td><td>${ils(s.first)}</td><td>${ils(s.max)}</td><td>${ils(s.interest+s.index)}</td><td>${ils(s.paid)}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+let lastYearly=[];
+function renderAmort(){
+  const o=cur();
+  if(!o){$('#amort').innerHTML='';$('#amortNote').textContent='';lastYearly=[];return}
+  const d=state.termDelta,s=simulate(o,d);lastYearly=s.yearly;
+  $('#amortNote').textContent=`עבור ${o.name||'ההצעה'}${d?` עם שינוי של ${d>0?'+':''}${d} שנים בתקופה`:''}. כולל את הנחות התרחיש שלמעלה.`;
+  $('#amort').innerHTML=`<table><thead><tr><th>שנה</th><th>החזר חודשי ממוצע</th><th>סך התשלומים בשנה</th><th>ריבית</th><th>קרן</th><th>הצמדה</th><th>יתרה בסוף השנה</th></tr></thead><tbody>
+    ${s.yearly.map((y,i)=>`<tr><td>${i+1}</td><td>${ils(y.paid/12)}</td><td>${ils(y.paid)}</td><td>${ils(y.interest)}</td><td>${ils(y.principal)}</td><td>${ils(y.index)}</td><td>${ils(y.balance)}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+function renderResults(){
+  renderProperty();
+  const sims=state.offers.map(o=>simulate(o,0));
+  const o=cur();
+  if(o&&$('#offerChecks')) $('#offerChecks').innerHTML=offerChecks(o,sims[state.selected]);
+  renderCompare(sims);renderChart(sims);renderTerm();renderAmort();
+}
+function renderAll(){syncGlobals();renderTabs();renderEditor();renderResults()}
+
+/* ---------- events ---------- */
+document.querySelectorAll('[data-g]').forEach(el=>el.addEventListener('input',()=>{
+  const k=el.dataset.g;state[k]=MONEY.has(k)?parseNum(el.value):(el.value===''?0:+el.value);renderResults();
+}));
+document.querySelectorAll('input[name=propType]').forEach(r=>r.addEventListener('change',()=>{state.propType=r.value;renderResults()}));
+document.querySelectorAll('input[name=chartMode]').forEach(r=>r.addEventListener('change',()=>{state.chartMode=r.value;renderResults()}));
+document.addEventListener('focusout',e=>{const t=e.target;if(t.classList&&t.classList.contains('money')&&t.value.trim()!=='')t.value=fmt(parseNum(t.value))});
+
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;state.selected=+b.dataset.i;renderTabs();renderEditor();renderResults()});
+
+const ed=$('#offerEditor');
+ed.addEventListener('input',e=>{
+  const t=e.target,o=cur();if(!o)return;
+  if(t.id==='offerName'){o.name=t.value;renderTabs();renderResults();return}
+  const f=t.dataset.f,i=+t.dataset.i;if(!f||t.tagName==='SELECT')return;
+  o.tracks[i][f]=f==='amount'?parseNum(t.value):(t.value===''?0:+t.value);
+  renderResults();
+});
+ed.addEventListener('change',e=>{
+  const t=e.target;if(t.tagName!=='SELECT')return;
+  const o=cur(),i=+t.dataset.i,f=t.dataset.f;o.tracks[i][f]=t.value;
+  if(f==='type'){renderEditor();const n=ed.querySelector(`select[data-i="${i}"][data-f="type"]`);n&&n.focus()}
+  renderResults();
+});
+ed.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]');if(!b)return;const o=cur();
+  switch(b.dataset.act){
+    case 'addTrack':
+      o.tracks.push({type:'fixed',amount:0,years:25,rate:0,method:'spitzer'});renderEditor();
+      {const a=ed.querySelectorAll('input[data-f="amount"]');a[a.length-1].focus()}break;
+    case 'rm':o.tracks.splice(+b.dataset.i,1);renderEditor();break;
+    case 'dup':
+      state.offers.push(structuredClone({...o,name:(o.name||'הצעה')+' (עותק)'}));
+      state.selected=state.offers.length-1;renderTabs();renderEditor();break;
+    case 'del':
+      if(!b.dataset.armed){b.dataset.armed='1';b.textContent='ללחוץ שוב כדי למחוק';
+        setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='מחיקת ההצעה'}},3000);return}
+      state.offers.splice(state.selected,1);state.selected=Math.max(0,state.selected-1);renderTabs();renderEditor();break;
+  }
+  renderResults();
+});
+
+$('#btnAddOffer').addEventListener('click',()=>{
+  const third=Math.round(loanNeeded()/3);
+  state.offers.push({name:`הצעה ${state.offers.length+1}`,tracks:[
+    {type:'prime',amount:third,years:25,rate:0,method:'spitzer'},
+    {type:'fixed',amount:third,years:25,rate:0,method:'spitzer'},
+    {type:'fixedL',amount:loanNeeded()-2*third,years:25,rate:0,method:'spitzer'}]});
+  state.selected=state.offers.length-1;renderTabs();renderEditor();renderResults();
+  $('#offerName').focus();$('#offerName').select();
+});
+
+$('#termRange').addEventListener('input',e=>{state.termDelta=+e.target.value;renderTerm();renderAmort()});
+
+function download(name,text,type){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+}
+$('#btnExport').addEventListener('click',()=>{
+  const d=new Date().toISOString().slice(0,10);
+  download(`mashkanta-${d}.json`,JSON.stringify({version:1,...state},null,2),'application/json');
+});
+$('#fileImport').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const data=JSON.parse(await f.text());
+    if(!Array.isArray(data.offers))throw new Error('missing offers');
+    state={...defaults(),...data};state.selected=clamp(state.selected|0,0,Math.max(0,state.offers.length-1));
+    renderAll();
+  }catch(err){alert('הקובץ לא נטען: הוא לא קובץ נתונים של המחשבון הזה.')}
+  e.target.value='';
+});
+$('#btnCsv').addEventListener('click',()=>{
+  if(!lastYearly.length)return;
+  const head=['שנה','החזר חודשי ממוצע','סך התשלומים בשנה','ריבית','קרן','הצמדה','יתרה בסוף השנה'];
+  const rows=lastYearly.map((y,i)=>[i+1,y.paid/12,y.paid,y.interest,y.principal,y.index,y.balance].map((v,j)=>j?Math.round(v):v));
+  download(`luach-silukin-${(cur().name||'offer').replace(/[^\w\u0590-\u05FF]+/g,'-')}.csv`,'\uFEFF'+[head,...rows].map(r=>r.join(',')).join('\n'),'text/csv');
+});
+
+renderAll();
+</script>
+</body>
+</html>
