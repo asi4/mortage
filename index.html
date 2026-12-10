@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מחשבון משכנתא והשוואת הצעות</title>
+<script async defer src="https://accounts.google.com/gsi/client"></script>
+<script async defer src="https://apis.google.com/js/api.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
@@ -31,6 +33,12 @@ header{background:var(--surface);border-bottom:1px solid var(--line);padding:26p
 .top{display:flex;flex-wrap:wrap;gap:14px;align-items:end;justify-content:space-between}
 .sub{color:var(--muted);margin:6px 0 0;max-width:60ch}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+.drive-bar{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.drive-status{margin:0;font-size:.95rem;color:var(--muted)}
+.drive-status.ok{color:var(--ink)}
+.drive-status.warn{color:var(--warn);font-weight:600}
+.conflict{margin-top:10px;padding:10px 14px;border-radius:4px;background:var(--warn-soft);color:var(--warn);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.conflict p{margin:0;flex:1 1 260px;font-weight:600}
 .verdict{margin-top:18px;padding:14px 16px;border-inline-start:4px solid var(--accent);background:var(--accent-soft);border-radius:0 4px 4px 0;font-size:1.08rem}
 .verdict:empty{display:none}
 section{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:20px;margin:18px 0}
@@ -107,13 +115,19 @@ footer p{max-width:80ch}
     <div class="top">
       <div>
         <h1>מחשבון משכנתא והשוואת הצעות</h1>
-        <p class="sub">כל החישובים רצים בדפדפן. שום נתון לא נשלח לשום מקום. כדי לשמור, הורידו קובץ נתונים ושמרו אותו בתיקייה המשותפת.</p>
+        <p class="sub">כל החישובים רצים בדפדפן. הנתונים נשמרים רק בקובץ שלכם בגוגל דרייב.</p>
       </div>
       <div class="toolbar">
-        <button type="button" id="btnExport">שמירת קובץ נתונים</button>
-        <label class="btn">טעינת קובץ נתונים<input type="file" id="fileImport" accept=".json,application/json" hidden></label>
+        <button type="button" id="btnExport">גיבוי למחשב</button>
+        <label class="btn">טעינה מהמחשב<input type="file" id="fileImport" accept=".json,application/json" hidden></label>
       </div>
     </div>
+    <div class="drive-bar">
+      <button type="button" id="btnDriveOpen">פתיחה מהדרייב</button>
+      <button type="button" id="btnDriveSave" class="primary">שמירה בדרייב</button>
+      <p class="drive-status" id="driveStatus" aria-live="polite"></p>
+    </div>
+    <div id="driveConflict" aria-live="assertive"></div>
     <div class="verdict" id="verdict" aria-live="polite"></div>
   </div>
 </header>
@@ -202,6 +216,14 @@ footer p{max-width:80ch}
 </footer>
 
 <script>
+/* ===== הגדרות גוגל דרייב: ממלאים פעם אחת, בין המירכאות ===== */
+const GOOGLE={
+  CLIENT_ID:'',  // Client ID, נגמר ב-.apps.googleusercontent.com
+  API_KEY:'',    // API key, מתחיל ב-AIza
+  APP_ID:''      // Project number, ספרות בלבד
+};
+/* ============================================================ */
+
 const TYPES={
   prime:{label:'פריים',linked:false,kind:'prime'},
   fixed:{label:'קבועה לא צמודה',linked:false,kind:'fixed'},
@@ -449,6 +471,7 @@ function renderResults(){
   const o=cur();
   if(o&&$('#offerChecks')) $('#offerChecks').innerHTML=offerChecks(o,sims[state.selected]);
   renderCompare(sims);renderChart(sims);renderTerm();renderAmort();
+  markChanged();
 }
 function renderAll(){syncGlobals();renderTabs();renderEditor();renderResults()}
 
@@ -504,7 +527,7 @@ $('#btnAddOffer').addEventListener('click',()=>{
   $('#offerName').focus();$('#offerName').select();
 });
 
-$('#termRange').addEventListener('input',e=>{state.termDelta=+e.target.value;renderTerm();renderAmort()});
+$('#termRange').addEventListener('input',e=>{state.termDelta=+e.target.value;renderTerm();renderAmort();markChanged()});
 
 function download(name,text,type){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;
@@ -519,8 +542,7 @@ $('#fileImport').addEventListener('change',async e=>{
   try{
     const data=JSON.parse(await f.text());
     if(!Array.isArray(data.offers))throw new Error('missing offers');
-    state={...defaults(),...data};state.selected=clamp(state.selected|0,0,Math.max(0,state.offers.length-1));
-    renderAll();
+    applyData(data);markChanged();
   }catch(err){alert('הקובץ לא נטען: הוא לא קובץ נתונים של המחשבון הזה.')}
   e.target.value='';
 });
@@ -531,7 +553,179 @@ $('#btnCsv').addEventListener('click',()=>{
   download(`luach-silukin-${(cur().name||'offer').replace(/[^\w\u0590-\u05FF]+/g,'-')}.csv`,'\uFEFF'+[head,...rows].map(r=>r.join(',')).join('\n'),'text/csv');
 });
 
+/* ---------- Google Drive ---------- */
+const DRIVE_API='https://www.googleapis.com/drive/v3/files';
+const DRIVE_UP='https://www.googleapis.com/upload/drive/v3/files';
+const META='fields=id,name,modifiedTime,lastModifyingUser(displayName)&supportsAllDrives=true';
+const drive={token:null,exp:0,client:null,pending:null,file:null,modified:null,dirty:false,timer:null,saving:false,again:false,conflict:false,loading:false};
+const driveReady=()=>GOOGLE.CLIENT_ID&&GOOGLE.API_KEY&&GOOGLE.APP_ID;
+const timeNow=()=>new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+const payload=()=>JSON.stringify({version:1,...state},null,2);
+
+function setStatus(html,kind=''){const el=$('#driveStatus');el.className='drive-status '+kind;el.innerHTML=html}
+
+function applyData(data){
+  drive.loading=true;
+  state={...defaults(),...data};
+  state.selected=clamp(state.selected|0,0,Math.max(0,state.offers.length-1));
+  renderAll();
+  drive.loading=false;
+}
+
+function markChanged(){
+  if(drive.loading)return;
+  drive.dirty=true;
+  if(!drive.file||drive.conflict)return;
+  clearTimeout(drive.timer);
+  drive.timer=setTimeout(()=>driveSave({interactive:false}),2500);
+  setStatus('יש שינויים, שומר בעוד רגע…');
+}
+
+function getToken(interactive){
+  return new Promise((resolve,reject)=>{
+    if(drive.token&&Date.now()<drive.exp-60000)return resolve(drive.token);
+    if(!interactive)return reject(new Error('needs-login'));
+    if(!window.google||!google.accounts||!google.accounts.oauth2)return reject(new Error('not-loaded'));
+    if(!drive.client)drive.client=google.accounts.oauth2.initTokenClient({
+      client_id:GOOGLE.CLIENT_ID,
+      scope:'https://www.googleapis.com/auth/drive.file',
+      callback:r=>{const p=drive.pending;drive.pending=null;if(!p)return;
+        if(r.error)return p.reject(new Error(r.error));
+        drive.token=r.access_token;drive.exp=Date.now()+(r.expires_in||3600)*1000;p.resolve(drive.token)},
+      error_callback:e=>{const p=drive.pending;drive.pending=null;p&&p.reject(new Error(e.type||'popup'))}
+    });
+    drive.pending={resolve,reject};
+    drive.client.requestAccessToken();
+  });
+}
+
+async function gfetch(url,opts={}){
+  const res=await fetch(url,{...opts,headers:{...(opts.headers||{}),Authorization:'Bearer '+drive.token}});
+  if(res.status===401){drive.token=null;throw new Error('needs-login')}
+  if(!res.ok)throw new Error('drive-'+res.status);
+  return res.json();
+}
+
+function pick(kind){
+  return new Promise((resolve,reject)=>{
+    if(!window.gapi)return reject(new Error('not-loaded'));
+    gapi.load('picker',()=>{
+      const P=google.picker,folder=kind==='folder';
+      const mk=()=>{const v=new P.DocsView(folder?P.ViewId.FOLDERS:P.ViewId.DOCS).setIncludeFolders(true);
+        if(folder)v.setSelectFolderEnabled(true).setMimeTypes('application/vnd.google-apps.folder');
+        else v.setMimeTypes('application/json');return v};
+      new P.PickerBuilder()
+        .addView(mk())
+        .addView(mk().setOwnedByMe(false))
+        .enableFeature(P.Feature.SUPPORT_DRIVES)
+        .setOAuthToken(drive.token).setDeveloperKey(GOOGLE.API_KEY).setAppId(GOOGLE.APP_ID)
+        .setLocale('iw')
+        .setTitle(folder?'בחרו את התיקייה המשותפת':'בחרו את קובץ הנתונים')
+        .setCallback(d=>{
+          const a=d[P.Response.ACTION];
+          if(a===P.Action.PICKED)resolve(d[P.Response.DOCUMENTS][0]);
+          else if(a===P.Action.CANCEL)resolve(null);
+        }).build().setVisible(true);
+    });
+  });
+}
+
+function needSetup(){
+  if(!driveReady()){setStatus('החיבור לדרייב עוד לא הוגדר. צריך למלא שלושה ערכים בראש הקוד.','warn');return true}
+  if(location.protocol==='file:'){setStatus('החיבור לדרייב עובד רק מהכתובת של האתר ב-GitHub Pages, לא מקובץ במחשב.','warn');return true}
+  return false;
+}
+
+function driveError(e){
+  const m=String(e&&e.message||e);
+  const map={
+    'needs-login':'החיבור לדרייב פג. לחצו ”שמירה בדרייב“ כדי להתחבר מחדש.',
+    'not-loaded':'הרכיבים של גוגל לא נטענו. בדקו את החיבור לאינטרנט ורעננו את הדף.',
+    'popup_closed':'חלון ההתחברות נסגר לפני שהסתיים. נסו שוב.',
+    'popup_failed_to_open':'הדפדפן חסם את חלון ההתחברות. אפשרו חלונות קופצים לאתר הזה ונסו שוב.',
+    'access_denied':'לא ניתנה הרשאה לדרייב. כדי לשמור צריך לאשר את הגישה.',
+    'bad-file':'הקובץ שנבחר הוא לא קובץ נתונים של המחשבון.',
+    'drive-404':'הקובץ לא נמצא או שאין לחשבון הזה גישה אליו. פתחו אותו מחדש עם ”פתיחה מהדרייב“.',
+    'drive-403':'אין הרשאה לקובץ. ודאו שהתיקייה משותפת אתכם עם הרשאת עריכה, ופתחו את הקובץ מחדש עם ”פתיחה מהדרייב“.'
+  };
+  setStatus(map[m]||('הפעולה בדרייב נכשלה ('+esc(m)+'). השינויים עדיין כאן, נסו לשמור שוב.'),'warn');
+}
+
+function clearConflict(){drive.conflict=false;$('#driveConflict').innerHTML=''}
+function showConflict(meta){
+  drive.conflict=true;
+  const who=meta.lastModifyingUser?esc(meta.lastModifyingUser.displayName):'מישהו אחר';
+  $('#driveConflict').innerHTML=`<div class="conflict"><p>! ${who} עדכן את הקובץ בדרייב אחרי שפתחתם אותו. השמירה האוטומטית הופסקה כדי לא למחוק את השינויים שלו.</p>
+    <button type="button" id="cfLoad">טעינת הגרסה מהדרייב</button>
+    <button type="button" id="cfSave">שמירת הגרסה שלי מעליה</button></div>`;
+  $('#cfLoad').onclick=async()=>{try{await getToken(true);await loadFromDrive(drive.file.id)}catch(e){driveError(e)}};
+  $('#cfSave').onclick=()=>driveSave({interactive:true,force:true});
+  setStatus('יש שינויים שלא נשמרו.','warn');
+}
+
+async function loadFromDrive(id){
+  setStatus('טוען מהדרייב…');
+  const meta=await gfetch(`${DRIVE_API}/${id}?${META}`);
+  const res=await fetch(`${DRIVE_API}/${id}?alt=media&supportsAllDrives=true`,{headers:{Authorization:'Bearer '+drive.token}});
+  if(!res.ok)throw new Error(res.status===401?'needs-login':'drive-'+res.status);
+  let data;try{data=await res.json()}catch{throw new Error('bad-file')}
+  if(!data||!Array.isArray(data.offers))throw new Error('bad-file');
+  applyData(data);
+  drive.file={id:meta.id,name:meta.name};drive.modified=meta.modifiedTime;drive.dirty=false;clearConflict();
+  const who=meta.lastModifyingUser?`, עודכן לאחרונה על ידי ${esc(meta.lastModifyingUser.displayName)}`:'';
+  setStatus(`✓ מחובר לקובץ <b>${esc(meta.name)}</b>${who}. מעכשיו כל שינוי נשמר אוטומטית.`,'ok');
+}
+
+async function driveSave({interactive,force=false}){
+  if(interactive&&needSetup())return;
+  if(!driveReady())return;
+  if(drive.saving){drive.again=true;return}
+  drive.saving=true;
+  try{
+    await getToken(interactive);
+    if(!drive.file){
+      if(!interactive)return;
+      const folder=await pick('folder');if(!folder)return;
+      setStatus('שומר בדרייב…');
+      const meta={name:'mashkanta-data.json',mimeType:'application/json',parents:[folder.id]};
+      const body=`--mshk\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--mshk\r\nContent-Type: application/json\r\n\r\n${payload()}\r\n--mshk--`;
+      const r=await gfetch(`${DRIVE_UP}?uploadType=multipart&${META}`,{method:'POST',headers:{'Content-Type':'multipart/related; boundary=mshk'},body});
+      drive.file={id:r.id,name:r.name};drive.modified=r.modifiedTime;
+    }else{
+      if(drive.conflict&&!force)return;
+      const m=await gfetch(`${DRIVE_API}/${drive.file.id}?${META}`);
+      if(!force&&m.modifiedTime!==drive.modified){showConflict(m);return}
+      setStatus('שומר בדרייב…');
+      const r=await gfetch(`${DRIVE_UP}/${drive.file.id}?uploadType=media&${META}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:payload()});
+      drive.modified=r.modifiedTime;
+    }
+    drive.dirty=false;clearConflict();
+    setStatus(`✓ נשמר בדרייב בקובץ <b>${esc(drive.file.name)}</b> בשעה ${timeNow()}.`,'ok');
+  }catch(e){driveError(e)}
+  finally{drive.saving=false;if(drive.again){drive.again=false;if(drive.dirty)markChanged()}}
+}
+
+$('#btnDriveOpen').addEventListener('click',async()=>{
+  if(needSetup())return;
+  if(drive.file&&drive.dirty&&!confirmReplace())return;
+  try{await getToken(true);const doc=await pick('file');if(doc)await loadFromDrive(doc.id)}
+  catch(e){driveError(e)}
+});
+function confirmReplace(){
+  const b=$('#btnDriveOpen');
+  if(b.dataset.armed){delete b.dataset.armed;b.textContent='פתיחה מהדרייב';return true}
+  b.dataset.armed='1';b.textContent='יש שינויים שלא נשמרו. ללחוץ שוב כדי לפתוח בכל זאת';
+  setTimeout(()=>{delete b.dataset.armed;b.textContent='פתיחה מהדרייב'},4000);
+  return false;
+}
+$('#btnDriveSave').addEventListener('click',()=>driveSave({interactive:true}));
+window.addEventListener('beforeunload',e=>{if(drive.file&&drive.dirty){e.preventDefault();e.returnValue=''}});
+
 renderAll();
+drive.dirty=false;
+setStatus(driveReady()
+  ?'לא מחובר לדרייב. ”פתיחה מהדרייב“ טוענת קובץ קיים, ו”שמירה בדרייב“ יוצרת קובץ חדש בתיקייה שתבחרו.'
+  :'החיבור לדרייב עוד לא הוגדר. צריך למלא שלושה ערכים בראש הקוד.');
 </script>
 </body>
 </html>
